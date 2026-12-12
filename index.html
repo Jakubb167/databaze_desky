@@ -263,7 +263,7 @@ function ukaz(d){
  const soused=(x,z)=>x?el('button',{textContent:z+' '+x.nazev,onclick:()=>ukaz(x)}):'';
  detail.replaceChildren(el('div',{className:'det'},d.obrazek?el('img',{src:obrUrl(d.obrazek),alt:'Obal'}):'',
   el('div',{},el('h2',{textContent:d.nazev}),el('table',{},radek('Autor',d.autor),radek('Žánr',d.zanr),radek('Vydavatelství',d.vydavatelstvi),radek('Rok',d.rok),radek('Kvalita',d.kvalita),radek('Umístění',misto(d)),radek('Pozice v řadě',+d.skrinka?`${i+1}. z ${rada.length}`:'')),
-   el('p',{},el('a',{textContent:'Vyhledat na Discogs ↗',target:'_blank',rel:'noopener',href:'https://www.discogs.com/search/?q='+encodeURIComponent(d.autor+' '+d.nazev)}))))),
+   el('p',{},el('a',{textContent:'Vyhledat na Discogs ↗',target:'_blank',rel:'noopener',href:'https://www.discogs.com/search/?q='+encodeURIComponent(d.autor+' '+d.nazev)})))),
   el('p',{className:'lista'},soused(rada[i-1],'←'),soused(rada[i+1],'→')),
   el('p',{className:'lista'},el('button',{className:'hl',textContent:'Upravit',onclick:()=>{detail.close();otevri(d)}}),el('button',{textContent:'Zavřít',onclick:()=>detail.close()})));
  if(!detail.open)detail.showModal();
