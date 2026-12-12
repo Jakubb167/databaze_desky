@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moje sbírka desek</title>
+<style>
+:root{--bg:#f6f1e8;--karta:#fffdf9;--text:#241f1b;--sed:#776d63;--akc:#b4472a;--linka:#e4dacb;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#171412;--karta:#221e1b;--text:#f1e9df;--sed:#a89c90;--akc:#e0704f;--linka:#38312b;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}
+header,main{max-width:900px;margin:auto;padding:16px}
+h1{font:700 32px Georgia,serif;margin:8px 0}h2{font:700 20px Georgia,serif;margin:30px 0 6px;border-bottom:2px solid var(--akc)}
+.lista{display:flex;gap:8px;flex-wrap:wrap}
+input,select,button{font:inherit;color:inherit;background:var(--karta);border:1px solid var(--linka);border-radius:8px;padding:8px 12px}
+button{cursor:pointer}button:hover{border-color:var(--akc)}.hl{background:var(--akc);color:#fff;border-color:var(--akc)}
+#hledat{flex:1;min-width:180px}
+.deska{display:flex;gap:14px;align-items:center;background:var(--karta);border:1px solid var(--linka);border-radius:12px;padding:10px}
+.obal{width:72px;height:72px;flex:none;object-fit:cover;border-radius:6px;cursor:zoom-in}
+.prazdny{border-radius:50%;cursor:default;background:radial-gradient(circle,var(--karta) 0 5%,var(--akc) 6% 30%,#111 31% 100%)}
+.info{flex:1;min-width:0;overflow-wrap:anywhere}.info b{display:block;font-size:16px}small{color:var(--sed)}
+.vlozit{display:block;width:100%;border:0;background:none;color:var(--akc);padding:0;height:18px;font-size:12px;opacity:.3}
+.vlozit:hover,.vlozit:focus{opacity:1}
+dialog{background:var(--bg);color:var(--text);border:1px solid var(--linka);border-radius:14px;width:min(460px,94vw)}
+dialog::backdrop{background:#000a}
+label{display:block;margin-top:8px;font-size:13px;color:var(--sed)}label>*{display:block;width:100%;color:var(--text)}
+#velky img{width:100%}
+</style>
+</head>
+<body>
+<header>
+<h1>Moje sbírka desek</h1><small id="pocet">Načítám…</small>
+<div class="lista">
+<input id="hledat" type="search" placeholder="Hledat autora, název, rok…">
+<select id="filtr"></select>
+<button class="hl" id="nova">+ Nová deska</button>
+</div>
+</header>
+<main id="seznam"></main>
+<dialog id="okno"><form id="f">
+<h3 id="nadpis"></h3>
+<label>Autor<input name="autor"></label>
+<label>Název<input name="nazev" required></label>
+<label>Žánr<input name="zanr"></label>
+<label>Vydavatelství<input name="vydavatelstvi"></label>
+<label>Rok<input name="rok"></label>
+<label>Kvalita<input name="kvalita"></label>
+<label>Skříňka (0 = nezařazeno)<input name="skrinka" type="number" min="0"></label>
+<label>Řada (např. 1, 2, 1L, 1R)<input name="rada"></label>
+<label>Umístit<select name="po"></select></label>
+<label>Obrázek obalu<input name="soubor" type="file" accept="image/*"></label>
+<p class="lista"><button class="hl">Uložit</button><button type="button" onclick="okno.close()">Zrušit</button></p>
+</form></dialog>
+<dialog id="velky" onclick="this.close()"><img alt="Obal desky"></dialog>
+<script>
+// !!! SEM napiš adresu svého api.php na hostingu (musí začínat https://) !!!
+const API = 'https://meteosazava.wz.cz/api.php';
+
+let desky = [];
+const $ = s => document.querySelector(s);
+const f = $('#f'), okno = $('#okno');
+const el = (tag, vl = {}, ...deti) => { const e = Object.assign(document.createElement(tag), vl); e.append(...deti); return e; };
+const obrUrl = j => new URL('obrazky/' + j, API).href;
+
+async function volej(data) {
+  const r = await fetch(API, data ? {method:'POST', body:data} : {cache:'no-store'});
+  const j = await r.json();
+  if (!r.ok) { if (r.status === 403) sessionStorage.removeItem('heslo'); throw new Error(j.chyba); }
+  return j;
+}
+function heslo() {
+  let h = sessionStorage.getItem('heslo') || prompt('Zadej heslo pro úpravy:');
+  if (h) sessionStorage.setItem('heslo', h);
+  return h;
+}
+async function nacti() {
+  try {
+    desky = await volej();
+    const zanry = [...new Set(desky.map(d => d.zanr.toLowerCase()).filter(Boolean))].sort();
+    const vybrany = $('#filtr').value;
+    $('#filtr').replaceChildren(new Option('Všechny žánry',''), ...zanry.map(z => new Option(z, z)));
+    $('#filtr').value = zanry.includes(vybrany) ? vybrany : '';
+    vykresli();
+  } catch (e) { $('#pocet').textContent = 'Nepodařilo se načíst data: ' + e.message; }
+}
+function vykresli() {
+  const t = $('#hledat').value.toLowerCase(), z = $('#filtr').value;
+  const vyber = desky.filter(d => (!z || d.zanr.toLowerCase() === z) &&
+    [d.autor,d.nazev,d.rok,d.vydavatelstvi].join(' ').toLowerCase().includes(t));
+  $('#pocet').textContent = `Zobrazeno ${vyber.length} z ${desky.length} desek`;
+  const out = $('#seznam'); out.replaceChildren();
+  let minula;
+  const mezera = (d, po) => el('button', {className:'vlozit', textContent:'＋ vložit desku sem',
+    onclick:() => otevri(null, d, po)});
+  for (const d of vyber) {
+    const klic = d.skrinka + '|' + d.rada;
+    const nova = klic !== minula; minula = klic;
+    if (nova) out.append(el('h2', {textContent: +d.skrinka ? `Skříňka ${d.skrinka} · řada ${d.rada}` : 'Nezařazené'}));
+    const vkladat = !t && !z;
+    if (nova && vkladat) out.append(mezera(d, 0));
+    const obal = d.obrazek
+      ? el('img', {className:'obal', src:obrUrl(d.obrazek), loading:'lazy', alt:'',
+          onclick:() => { $('#velky img').src = obrUrl(d.obrazek); $('#velky').showModal(); }})
+      : el('span', {className:'obal prazdny'});
+    out.append(el('div', {className:'deska'}, obal,
+      el('div', {className:'info'},
+        el('b', {textContent:d.nazev}), el('span', {textContent:d.autor || '—'}), el('br'),
+        el('small', {textContent:[d.rok, d.zanr, d.vydavatelstvi, d.kvalita && 'kvalita ' + d.kvalita].filter(Boolean).join(' · ')})),
+      el('button', {textContent:'✎', title:'Upravit', onclick:() => otevri(d)}),
+      el('button', {textContent:'🗑', title:'Smazat', onclick:() => smaz(d)})));
+    if (vkladat) out.append(mezera(d, d.id));
+    else out.lastChild.style.marginBottom = '10px';
+  }
+}
+function mista(vybrat) {
+  const v = desky.filter(d => +d.skrinka === +f.skrinka.value && d.rada === f.rada.value.trim() && d.id != f.dataset.id);
+  f.po.replaceChildren(new Option('na konec řady', -1), new Option('na začátek řady', 0),
+    ...v.map(d => new Option(`za: ${d.autor} – ${d.nazev}`, d.id)));
+  f.po.value = vybrat ?? -1;
+  if (f.po.selectedIndex < 0) f.po.value = -1;
+}
+function otevri(d, vedle, po) {
+  f.reset(); f.dataset.id = d ? d.id : '';
+  $('#nadpis').textContent = d ? 'Upravit desku' : 'Nová deska';
+  for (const n of ['autor','nazev','zanr','vydavatelstvi','rok','kvalita']) f[n].value = d ? d[n] : '';
+  const m = d || vedle || {skrinka:0, rada:''};
+  f.skrinka.value = m.skrinka; f.rada.value = m.rada;
+  // při úpravě předvybere současné místo
+  if (d) {
+    const rada = desky.filter(x => x.skrinka == d.skrinka && x.rada === d.rada);
+    const i = rada.findIndex(x => x.id == d.id);
+    po = i ? rada[i-1].id : 0;
+  }
+  mista(po); okno.showModal();
+}
+// zmenší fotku ještě v prohlížeči
+async function zmensi(soubor) {
+  const img = await createImageBitmap(soubor);
+  const k = Math.min(1, 700 / Math.max(img.width, img.height));
+  const c = el('canvas', {width:img.width*k, height:img.height*k});
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', .82));
+}
+f.onsubmit = async e => {
+  e.preventDefault();
+  const h = heslo(); if (!h) return;
+  const tl = f.querySelector('.hl'); tl.disabled = true;
+  try {
+    const data = new FormData(f);
+    data.delete('soubor');
+    data.set('akce','ulozit'); data.set('heslo', h); data.set('id', f.dataset.id);
+    data.set('rada', f.rada.value.trim());
+    if (f.soubor.files[0]) data.set('obrazek', await zmensi(f.soubor.files[0]), 'obal.jpg');
+    await volej(data); okno.close(); await nacti();
+  } catch (err) { alert(err.message); }
+  tl.disabled = false;
+};
+async function smaz(d) {
+  if (!confirm(`Opravdu smazat „${d.nazev}“?`)) return;
+  const h = heslo(); if (!h) return;
+  const data = new FormData();
+  data.set('akce','smazat'); data.set('heslo', h); data.set('id', d.id);
+  try { await volej(data); await nacti(); } catch (e) { alert(e.message); }
+}
+f.skrinka.oninput = f.rada.oninput = () => mista();
+$('#hledat').oninput = $('#filtr').onchange = vykresli;
+$('#nova').onclick = () => otevri();
+nacti();
+</script>
+</body>
+</html>
