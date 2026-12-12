@@ -47,6 +47,7 @@ thead th{background:#5a1f3c;color:#fff}tbody tr:hover{background:#f2a93b22}
 .cisla .panel{border-top:5px solid #3b8f8a}.graf i{background:linear-gradient(90deg,#5a1f3c,#b4472a,#f2a93b)}
 .sipky{display:flex;justify-content:space-between}.sipka{width:56px;height:56px;border-radius:50%;padding:0;font-size:24px;background:var(--akc);color:#fff}
 @media print{body{background:#fff}.misto{border:0;background:none;padding:0}}
+.dc{border-top:2px solid var(--akc);margin-top:14px}.dc select{max-width:100%}.dc table{font-size:14px}
 </style>
 </head>
 <body>
@@ -283,6 +284,7 @@ function ukaz(d){
   el('p',{className:'sipky'},soused(rada[i-1],'❮')||el('span'),soused(rada[i+1],'❯')||el('span')),
   el('p',{className:'lista'},el('button',{className:'hl',textContent:'Upravit',onclick:()=>{detail.close();otevri(d)}}),el('button',{textContent:'Zavřít',onclick:()=>detail.close()})));
  if(!detail.open)detail.showModal();
+ discogs(d);
 }
 vykresli=function(){
  const v=filtruj(),out=$('#seznam');out.replaceChildren();
@@ -292,8 +294,49 @@ vykresli=function(){
  ({katalog,tabulka,stat:statistiky})[pohled](out,v);
 };
 $('#hledat').oninput=$('#filtr').onchange=()=>vykresli();
+// ===== informace z Discogs =====
+const DC=new URL('discogs.php',API).href, dcPamet={};
+async function dcVolej(dotaz){
+ if(!dcPamet[dotaz]){const r=await fetch(DC+'?'+dotaz),j=await r.json();if(!r.ok)throw new Error(j.chyba);dcPamet[dotaz]=j}
+ return dcPamet[dotaz];
+}
+async function discogs(d){
+ const box=el('div',{className:'dc'},el('p',{textContent:'Hledám na Discogs…'}));detail.append(box);
+ try{
+  const nazev=d.nazev.replace(/\(.*?\)/g,'').trim(), autor=d.autor==='-'?'':d.autor;
+  const hledej=async q=>(await dcVolej('q='+encodeURIComponent(q))).results||[];
+  let v=await hledej(`${autor} ${nazev}`.trim());
+  if(!v.length&&autor)v=await hledej(nazev);
+  if(!v.length){box.replaceChildren(el('p',{textContent:'Na Discogs jsem tuto desku nenašel.'}));return}
+  // nejdřív vinyly, mezi nimi stejný rok
+  const body=x=>((x.format||[]).includes('Vinyl')?2:0)+(x.year&&d.rok.includes(x.year)?1:0);
+  v.sort((a,b)=>body(b)-body(a));
+  let vybrane;try{vybrane=+localStorage.getItem('dc'+d.id)}catch(e){}
+  if(!v.some(x=>x.id===vybrane))vybrane=v[0].id;
+  const obsah=el('div');
+  const vyber=el('select',{onchange:()=>{try{localStorage.setItem('dc'+d.id,vyber.value)}catch(e){}ukazVydani(+vyber.value,obsah)}},
+   ...v.map(x=>new Option([x.title,x.year,x.country,x.catno].filter(Boolean).join(' · '),x.id)));
+  vyber.value=vybrane;
+  box.replaceChildren(el('h3',{textContent:'Informace z Discogs'}),el('label',{textContent:'Nesedí? Vyber správné vydání:'},vyber),obsah);
+  await ukazVydani(vybrane,obsah);
+ }catch(e){box.replaceChildren(el('p',{textContent:'Discogs: '+e.message}))}
+}
+async function ukazVydani(id,obsah){
+ obsah.replaceChildren(el('p',{textContent:'Načítám…'}));obsah.dataset.id=id;
+ try{
+  const r=await dcVolej('id='+id);if(+obsah.dataset.id!==id)return;
+  const jm=a=>(a||[]).map(x=>x.name).join(', '), k=r.community||{};
+  const radky=[['Vydáno',r.released_formatted||r.year],['Země',r.country],['Vydavatel',jm(r.labels)],['Katalogové č.',(r.labels||[]).map(x=>x.catno).join(', ')],
+   ['Formát',(r.formats||[]).map(x=>[x.name,...(x.descriptions||[])].join(', ')).join('; ')],['Styl',[...(r.genres||[]),...(r.styles||[])].join(', ')],
+   ['Hodnocení',k.rating&&k.rating.count?`${k.rating.average} / 5 (${k.rating.count}×)`:''],['Ve sbírkách',k.have],['Hledá ho',k.want],
+   ['Nejnižší nabídka',r.lowest_price?`${r.lowest_price} € (${r.num_for_sale} ks v prodeji)`:'']];
+  obsah.replaceChildren(el('table',{},...radky.filter(x=>x[1]).map(([a,b])=>el('tr',{},el('th',{textContent:a}),el('td',{textContent:b})))),
+   el('h3',{textContent:'Skladby'}),el('table',{},...(r.tracklist||[]).map(t=>el('tr',{},el('td',{textContent:t.position}),el('td',{textContent:t.title}),el('td',{textContent:t.duration})))),
+   el('p',{},el('a',{textContent:'Data z Discogs – otevřít vydání ↗',target:'_blank',rel:'noopener',href:'https://www.discogs.com/release/'+id})));
+ }catch(e){obsah.replaceChildren(el('p',{textContent:'Discogs: '+e.message}))}
+}
 nacti();
 </script>
-<p style="text-align:center;opacity:.5;font-size:12px">verze 3</p>
+<p style="text-align:center;opacity:.5;font-size:12px">verze 4</p>
 </body>
 </html>
