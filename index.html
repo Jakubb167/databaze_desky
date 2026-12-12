@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moje sbírka desek</title>
+<title>Databáze desek</title>
 <style>
 :root{--bg:#f6f1e8;--karta:#fffdf9;--text:#241f1b;--sed:#776d63;--akc:#b4472a;--linka:#e4dacb;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#171412;--karta:#221e1b;--text:#f1e9df;--sed:#a89c90;--akc:#e0704f;--linka:#38312b;color-scheme:dark}}
@@ -34,11 +34,24 @@ header,main{max-width:1150px}nav{display:flex;gap:6px;margin:12px 0;flex-wrap:wr
 #detail{width:min(720px,94vw)}.det{display:flex;gap:18px;flex-wrap:wrap}.det>img{width:300px;max-width:100%;align-self:start;border-radius:8px}.det>div{flex:1;min-width:240px}
 #titulek{display:none}
 @media print{:root{--bg:#fff!important;--karta:#fff!important;--text:#000!important;--sed:#444!important;--linka:#bbb!important;--akc:#8c321c!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}header,.nastroje,.vlozit,.deska button{display:none!important}#titulek{display:block}main{max-width:none;padding:0}body{font-size:11px}thead{display:table-header-group}tr{break-inside:avoid}.bezobalu .o{display:none}@page{margin:12mm}}
+
+body{background:radial-gradient(circle at 10% 0,#f2b56b33,transparent 40%),radial-gradient(circle at 95% 30%,#3b8f8a2e,transparent 45%),var(--bg) fixed}
+header{--karta:#ffffff1a;--text:#fff6e8;--sed:#d8c7b8;--linka:#ffffff30;position:relative;overflow:hidden;margin-top:14px;padding:26px;border-radius:22px;color:var(--text);background:linear-gradient(120deg,#1d1330,#5a1f3c 55%,#b4472a);box-shadow:0 14px 34px #0004}
+header::after{content:"";position:absolute;right:-60px;top:-60px;width:230px;height:230px;border-radius:50%;background:radial-gradient(circle,#fff6e8 0 3%,#f2a93b 4% 20%,#0000 21%),repeating-radial-gradient(circle,#111 0 3px,#2b2b2b 4px 5px);animation:toc 12s linear infinite;pointer-events:none}
+@keyframes toc{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){header::after{animation:none}}
+header>*{position:relative;z-index:1}header h1{font-size:clamp(30px,6vw,52px);max-width:80%}header option{color:#000}nav .akt{background:#f2a93b;color:#1d1330;border-color:#f2a93b;font-weight:700}
+h2{border:0;border-left:8px solid var(--akc);padding:4px 12px;background:linear-gradient(90deg,#b4472a22,transparent)}
+.deska{transition:transform .15s,box-shadow .15s;border-left:5px solid #f2a93b}.deska:hover{transform:translateY(-2px);box-shadow:0 8px 22px #0002}.obal{width:96px;height:96px;box-shadow:0 4px 10px #0004}
+.misto{display:inline-block;background:#3b8f8a26;border:1px solid #3b8f8a80;border-radius:20px;padding:1px 10px;margin:4px 0;font-size:13px;font-weight:600}
+thead th{background:#5a1f3c;color:#fff}tbody tr:hover{background:#f2a93b22}
+.cisla .panel{border-top:5px solid #3b8f8a}.graf i{background:linear-gradient(90deg,#5a1f3c,#b4472a,#f2a93b)}
+.sipky{display:flex;justify-content:space-between}.sipka{width:56px;height:56px;border-radius:50%;padding:0;font-size:24px;background:var(--akc);color:#fff}
+@media print{body{background:#fff}.misto{border:0;background:none;padding:0}}
 </style>
 </head>
 <body>
 <header>
-<h1>Moje sbírka desek</h1><small id="pocet">Načítám…</small>
+<h1>Databáze desek</h1><small id="pocet">Načítám…</small>
 <div class="lista">
 <input id="hledat" type="search" placeholder="Hledat autora, název, rok…">
 <select id="filtr"></select>
@@ -57,6 +70,7 @@ header,main{max-width:1150px}nav{display:flex;gap:6px;margin:12px 0;flex-wrap:wr
 <label>Skříňka (0 = nezařazeno)<input name="skrinka" type="number" min="0"></label>
 <label>Řada (např. 1, 2, 1L, 1R)<input name="rada"></label>
 <label>Umístit<select name="po"></select></label>
+<label>Datum zařazení do sbírky<input name="datum" type="date"></label>
 <label>Obrázek obalu<input name="soubor" type="file" accept="image/*"></label>
 <p class="lista"><button class="hl">Uložit</button><button type="button" onclick="okno.close()">Zrušit</button></p>
 </form></dialog>
@@ -132,6 +146,7 @@ function otevri(d, vedle, po) {
   f.reset(); f.dataset.id = d ? d.id : '';
   $('#nadpis').textContent = d ? 'Upravit desku' : 'Nová deska';
   for (const n of ['autor','nazev','zanr','vydavatelstvi','rok','kvalita']) f[n].value = d ? d[n] : '';
+  f.datum.value = d ? d.datum || '' : new Date().toLocaleDateString('sv');
   const m = d || vedle || {skrinka:0, rada:''};
   f.skrinka.value = m.skrinka; f.rada.value = m.rada;
   // při úpravě předvybere současné místo
@@ -209,15 +224,16 @@ function katalog(out,v){
   const nova=misto(d)!==min;min=misto(d);const vk=vse&&!mrizka;
   if(nova){box.append(el('h2',{textContent:min}));if(vk)box.append(mezera(d,0))}
   box.append(el('div',{className:'deska'},obalEl(d),
-   el('div',{className:'info',onclick:()=>ukaz(d)},el('b',{textContent:d.nazev}),el('span',{textContent:d.autor||'—'}),el('br'),el('small',{textContent:[d.rok,d.zanr,d.vydavatelstvi].filter(Boolean).join(' · ')})),
-   el('button',{textContent:'✎',title:'Upravit',onclick:()=>otevri(d)}),el('button',{textContent:'🗑',title:'Smazat',onclick:()=>smaz(d)})));
+   el('div',{className:'info',onclick:()=>ukaz(d)},el('b',{textContent:d.nazev}),el('span',{textContent:d.autor||'—'}),el('br'),el('span',{className:'misto',textContent:'📍 '+(+d.skrinka?`Skříňka ${d.skrinka} · řada ${d.rada} · ${d.poradi}. v pořadí`:'Nezařazeno')}),el('br'),el('small',{textContent:[d.rok,d.zanr,d.vydavatelstvi].filter(Boolean).join(' · ')})),
+   el('button',{textContent:'✎',title:'Upravit',onclick:()=>otevri(d)})));
   if(vk)box.append(mezera(d,d.id));else box.lastChild.style.marginBottom='10px';
  }
 }
-const SLOUPCE=[['autor','Autor'],['nazev','Název'],['zanr','Žánr'],['vydavatelstvi','Vydavatelství'],['rok','Rok'],['kvalita','Kvalita'],['misto','Umístění']];
-const hodnota=(d,k)=>k==='misto'?(+d.skrinka?`${d.skrinka} / ${d.rada} / ${d.poradi}`:'—'):d[k];
+const SLOUPCE=[['autor','Autor'],['nazev','Název'],['zanr','Žánr'],['vydavatelstvi','Vydavatelství'],['rok','Rok'],['kvalita','Kvalita'],['datum','Zařazeno'],['misto','Umístění']];
+const cz=x=>x?x.split('-').reverse().map(Number).join('. '):'';
+const hodnota=(d,k)=>k==='datum'?cz(d.datum):k==='misto'?(+d.skrinka?`${d.skrinka} / ${d.rada} / ${d.poradi}`:'—'):d[k];
 function tabulka(out,v){
- if(razeni)v=[...v].sort((a,b)=>smer*String(hodnota(a,razeni)).localeCompare(String(hodnota(b,razeni)),'cs',{numeric:true}));
+ if(razeni)v=[...v].sort((a,b)=>smer*String((razeni==='datum'?a.datum:hodnota(a,razeni))||'').localeCompare(String((razeni==='datum'?b.datum:hodnota(b,razeni))||''),'cs',{numeric:true}));
  const tab=el('table');
  const obaly=el('input',{type:'checkbox',checked:true,onchange:()=>tab.classList.toggle('bezobalu',!obaly.checked)});
  out.append(el('p',{className:'lista nastroje'},
@@ -228,7 +244,7 @@ function tabulka(out,v){
  tab.append(el('thead',{},el('tr',{},el('th',{className:'o'}),...SLOUPCE.map(([k,n])=>el('th',{textContent:n+(razeni===k?(smer>0?' ▲':' ▼'):''),onclick:()=>{smer=razeni===k?-smer:1;razeni=k;vykresli()}})))));
  const tb=el('tbody');tab.append(tb);let min;
  for(const d of v){
-  if(!razeni&&misto(d)!==min){min=misto(d);tb.append(el('tr',{className:'skup'},el('td',{colSpan:8,textContent:min})))}
+  if(!razeni&&misto(d)!==min){min=misto(d);tb.append(el('tr',{className:'skup'},el('td',{colSpan:9,textContent:min})))}
   tb.append(el('tr',{},el('td',{className:'o'},d.obrazek?el('img',{src:obrUrl(d.obrazek),alt:''}):''),...SLOUPCE.map(([k])=>el('td',{textContent:hodnota(d,k),onclick:()=>ukaz(d)}))));
  }
  out.append(el('div',{className:'tab'},tab));
@@ -242,7 +258,7 @@ function statistiky(out,v){
  const pocty=fn=>{const m={};for(const d of v){const k=fn(d);if(k)m[k]=(m[k]||0)+1}return Object.entries(m)};
  const roky=v.map(rokD).filter(Boolean);
  out.append(el('p',{className:'nastroje'},el('button',{textContent:'🖨 Tisk statistik / PDF',onclick:()=>print()})));
- out.append(el('div',{className:'cisla'},...[['desek',v.length],['interpretů',pocty(d=>d.autor!=='-'&&d.autor.toLowerCase()).length],['vydavatelství',pocty(FILTRY.vyd[1]).length],['nejstarší',roky.length?Math.min(...roky):'—'],['nejnovější',roky.length?Math.max(...roky):'—'],['má obal',v.length?Math.round(100*v.filter(d=>d.obrazek).length/v.length)+' %':'—']].map(([n,c])=>el('div',{className:'panel'},el('b',{textContent:c}),n))));
+ out.append(el('div',{className:'cisla'},...[['desek',v.length],['s datem zařazení',v.filter(d=>d.datum).length],['interpretů',pocty(d=>d.autor!=='-'&&d.autor.toLowerCase()).length],['vydavatelství',pocty(FILTRY.vyd[1]).length],['nejstarší',roky.length?Math.min(...roky):'—'],['nejnovější',roky.length?Math.max(...roky):'—'],['má obal',v.length?Math.round(100*v.filter(d=>d.obrazek).length/v.length)+' %':'—']].map(([n,c])=>el('div',{className:'panel'},el('b',{textContent:c}),n))));
  const panely=el('div',{className:'panely'});out.append(panely);
  const graf=(nazev,data,klik,podlePoctu=true)=>{
   data.sort((a,b)=>podlePoctu?b[1]-a[1]:a[0].localeCompare(b[0],'cs',{numeric:true}));data=data.slice(0,12);
@@ -260,11 +276,11 @@ function statistiky(out,v){
 function ukaz(d){
  const rada=desky.filter(x=>misto(x)===misto(d)),i=rada.findIndex(x=>x.id==d.id);
  const radek=(a,b)=>el('tr',{},el('th',{textContent:a}),el('td',{textContent:b||'—'}));
- const soused=(x,z)=>x?el('button',{textContent:z,title:x.nazev,onclick:()=>ukaz(x)}):'';
+ const soused=(x,z)=>x?el('button',{className:'sipka',textContent:z,title:x.nazev,onclick:()=>ukaz(x)}):'';
  detail.replaceChildren(el('div',{className:'det'},d.obrazek?el('img',{src:obrUrl(d.obrazek),alt:'Obal'}):'',
-  el('div',{},el('h2',{textContent:d.nazev}),el('table',{},radek('Autor',d.autor),radek('Žánr',d.zanr),radek('Vydavatelství',d.vydavatelstvi),radek('Rok',d.rok),radek('Kvalita',d.kvalita),radek('Umístění',misto(d)),radek('Pozice v řadě',+d.skrinka?`${i+1}. z ${rada.length}`:'')),
+  el('div',{},el('h2',{textContent:d.nazev}),el('table',{},radek('Autor',d.autor),radek('Žánr',d.zanr),radek('Vydavatelství',d.vydavatelstvi),radek('Rok',d.rok),radek('Kvalita',d.kvalita),radek('Umístění',misto(d)),radek('Zařazeno do sbírky',cz(d.datum)),radek('Pozice v řadě',+d.skrinka?`${i+1}. z ${rada.length}`:'')),
    el('p',{},el('a',{textContent:'Vyhledat na Discogs ↗',target:'_blank',rel:'noopener',href:'https://www.discogs.com/search/?q='+encodeURIComponent(d.autor+' '+d.nazev)})))),
-  el('p',{className:'lista'},soused(rada[i-1],'←'),soused(rada[i+1],'→')),
+  el('p',{className:'sipky'},soused(rada[i-1],'❮')||el('span'),soused(rada[i+1],'❯')||el('span')),
   el('p',{className:'lista'},el('button',{className:'hl',textContent:'Upravit',onclick:()=>{detail.close();otevri(d)}}),el('button',{textContent:'Zavřít',onclick:()=>detail.close()})));
  if(!detail.open)detail.showModal();
 }
@@ -272,11 +288,12 @@ vykresli=function(){
  const v=filtruj(),out=$('#seznam');out.replaceChildren();
  $('#pocet').textContent=`Zobrazeno ${v.length} z ${desky.length} desek`;
  for(const b of nav.children)b.className=b.dataset.p===pohled?'akt':'';
- out.append(el('h2',{id:'titulek',textContent:`Moje sbírka desek – ${v.length} položek, ${new Date().toLocaleDateString('cs-CZ')}`}));
+ out.append(el('h2',{id:'titulek',textContent:`Databáze desek – ${v.length} položek, ${new Date().toLocaleDateString('cs-CZ')}`}));
  ({katalog,tabulka,stat:statistiky})[pohled](out,v);
 };
 $('#hledat').oninput=$('#filtr').onchange=()=>vykresli();
 nacti();
 </script>
+<p style="text-align:center;opacity:.5;font-size:12px">verze 3</p>
 </body>
 </html>
