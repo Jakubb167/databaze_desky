@@ -23,6 +23,17 @@ dialog{background:var(--bg);color:var(--text);border:1px solid var(--linka);bord
 dialog::backdrop{background:#000a}
 label{display:block;margin-top:8px;font-size:13px;color:var(--sed)}label>*{display:block;width:100%;color:var(--text)}
 #velky img{width:100%}
+
+header,main{max-width:1150px}nav{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}.akt{background:var(--text);color:var(--bg)}
+.info{cursor:pointer}
+.mrizka{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}.mrizka h2{grid-column:1/-1}.mrizka .deska{flex-wrap:wrap;align-content:start;margin:0!important}.mrizka .obal{width:100%;height:auto;aspect-ratio:1}.mrizka .info{flex-basis:100%}
+.tab{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--karta)}th,td{border-bottom:1px solid var(--linka);padding:6px 8px;text-align:left;vertical-align:middle}th{cursor:pointer;white-space:nowrap}td img{width:40px;height:40px;object-fit:cover;display:block}tr.skup td{font-weight:700;color:var(--akc);padding-top:14px}
+.panely{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:14px}.cisla{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.panel{background:var(--karta);border:1px solid var(--linka);border-radius:12px;padding:14px;break-inside:avoid}.panel h3{margin:0 0 8px}.cisla b{display:block;font:700 30px Georgia,serif;color:var(--akc)}
+.graf{display:grid;grid-template-columns:120px 1fr 34px;gap:8px;align-items:center;cursor:pointer;margin:3px 0;font-size:13px}.graf i{display:block;height:14px;background:var(--akc);border-radius:4px}
+#detail{width:min(720px,94vw)}.det{display:flex;gap:18px;flex-wrap:wrap}.det>img{width:300px;max-width:100%;align-self:start;border-radius:8px}.det>div{flex:1;min-width:240px}
+#titulek{display:none}
+@media print{:root{--bg:#fff!important;--karta:#fff!important;--text:#000!important;--sed:#444!important;--linka:#bbb!important;--akc:#8c321c!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}header,.nastroje,.vlozit,.deska button{display:none!important}#titulek{display:block}main{max-width:none;padding:0}body{font-size:11px}thead{display:table-header-group}tr{break-inside:avoid}.bezobalu .o{display:none}@page{margin:12mm}}
 </style>
 </head>
 <body>
@@ -52,7 +63,7 @@ label{display:block;margin-top:8px;font-size:13px;color:var(--sed)}label>*{displ
 <dialog id="velky" onclick="this.close()"><img alt="Obal desky"></dialog>
 <script>
 // !!! SEM napiš adresu svého api.php na hostingu (musí začínat https://) !!!
-const API = 'https://meteosazava.wz.cz/api.php';
+const API = 'https://meteosazava.wz.cz/desky/api.php';
 
 let desky = [];
 const $ = s => document.querySelector(s);
@@ -163,6 +174,108 @@ async function smaz(d) {
 f.skrinka.oninput = f.rada.oninput = () => mista();
 $('#hledat').oninput = $('#filtr').onchange = vykresli;
 $('#nova').onclick = () => otevri();
+// ===== rozšíření: filtry, tabulka, statistiky, detail, export =====
+let pohled='katalog', razeni=null, smer=1, mrizka=false;
+const rokD=d=>+((d.rok.match(/(19|20)\d\d/)||[])[0]||0);
+const misto=d=>+d.skrinka?`Skříňka ${d.skrinka} · řada ${d.rada}`:'Nezařazené';
+const FILTRY={
+ vyd:['Všechna vydavatelství',d=>d.vydavatelstvi.toLowerCase()],
+ umist:['Všechna umístění',misto],
+ dek:['Všechna desetiletí',d=>rokD(d)?Math.floor(rokD(d)/10)*10+'. léta':'bez roku'],
+ kval:['Jakákoli kvalita',d=>d.kvalita?'kvalita '+d.kvalita:'bez hodnocení'],
+ obr:['S obalem i bez',d=>d.obrazek?'s obalem':'bez obalu']};
+const nav=el('nav'); $('header h1').after(nav);
+for(const [k,n] of [['katalog','💿 Katalog'],['tabulka','📋 Tabulka a export'],['stat','📊 Statistiky']]){
+ const b=el('button',{textContent:n,onclick:()=>prepni(k)});b.dataset.p=k;nav.append(b)}
+for(const k in FILTRY){const s=el('select',{id:'x_'+k,onchange:()=>vykresli()});s.append(new Option(FILTRY[k][0],''));$('#nova').before(s)}
+$('.lista').append(el('button',{textContent:'✕ Zrušit filtry',onclick:()=>{zrus();vykresli()}}));
+const detail=el('dialog',{id:'detail'});document.body.append(detail);
+function zrus(){$('#hledat').value='';$('#filtr').value='';for(const k in FILTRY)$('#x_'+k).value=''}
+function prepni(p){pohled=p;vykresli();scrollTo(0,0)}
+function filtruj(){
+ for(const [k,[popis,fn]] of Object.entries(FILTRY)){const s=$('#x_'+k),v=s.value;
+  s.replaceChildren(new Option(popis,''),...[...new Set(desky.map(fn).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'cs',{numeric:true})).map(x=>new Option(x,x)));s.value=v}
+ const t=$('#hledat').value.toLowerCase(),z=$('#filtr').value;
+ return desky.filter(d=>(!z||d.zanr.toLowerCase()===z)&&[d.autor,d.nazev,d.rok,d.vydavatelstvi,d.zanr].join(' ').toLowerCase().includes(t)&&Object.entries(FILTRY).every(([k,[,fn]])=>{const v=$('#x_'+k).value;return !v||fn(d)===v}));
+}
+const obalEl=d=>d.obrazek?el('img',{className:'obal',src:obrUrl(d.obrazek),loading:'lazy',alt:'',onclick:()=>ukaz(d)}):el('span',{className:'obal prazdny'});
+function katalog(out,v){
+ const vse=v.length===desky.length;
+ out.append(el('p',{className:'nastroje'},el('button',{textContent:mrizka?'☰ Seznam':'▦ Mřížka',onclick:()=>{mrizka=!mrizka;vykresli()}})));
+ const box=el('div',{className:mrizka?'mrizka':''});out.append(box);
+ const mezera=(d,po)=>el('button',{className:'vlozit',textContent:'＋ vložit desku sem',onclick:()=>otevri(null,d,po)});
+ let min;
+ for(const d of v){
+  const nova=misto(d)!==min;min=misto(d);const vk=vse&&!mrizka;
+  if(nova){box.append(el('h2',{textContent:min}));if(vk)box.append(mezera(d,0))}
+  box.append(el('div',{className:'deska'},obalEl(d),
+   el('div',{className:'info',onclick:()=>ukaz(d)},el('b',{textContent:d.nazev}),el('span',{textContent:d.autor||'—'}),el('br'),el('small',{textContent:[d.rok,d.zanr,d.vydavatelstvi].filter(Boolean).join(' · ')})),
+   el('button',{textContent:'✎',title:'Upravit',onclick:()=>otevri(d)}),el('button',{textContent:'🗑',title:'Smazat',onclick:()=>smaz(d)})));
+  if(vk)box.append(mezera(d,d.id));else box.lastChild.style.marginBottom='10px';
+ }
+}
+const SLOUPCE=[['autor','Autor'],['nazev','Název'],['zanr','Žánr'],['vydavatelstvi','Vydavatelství'],['rok','Rok'],['kvalita','Kvalita'],['misto','Umístění']];
+const hodnota=(d,k)=>k==='misto'?(+d.skrinka?`${d.skrinka} / ${d.rada} / ${d.poradi}`:'—'):d[k];
+function tabulka(out,v){
+ if(razeni)v=[...v].sort((a,b)=>smer*String(hodnota(a,razeni)).localeCompare(String(hodnota(b,razeni)),'cs',{numeric:true}));
+ const tab=el('table');
+ const obaly=el('input',{type:'checkbox',checked:true,onchange:()=>tab.classList.toggle('bezobalu',!obaly.checked)});
+ out.append(el('p',{className:'lista nastroje'},
+  el('button',{className:'hl',textContent:'🖨 Tisk / uložit do PDF',onclick:()=>print()}),
+  el('button',{textContent:'⬇ Export do Excelu (CSV)',onclick:()=>csv(v)}),
+  el('button',{textContent:'Řadit podle umístění',onclick:()=>{razeni=null;vykresli()}}),
+  el('span',{},obaly,' zobrazit obaly')));
+ tab.append(el('thead',{},el('tr',{},el('th',{className:'o'}),...SLOUPCE.map(([k,n])=>el('th',{textContent:n+(razeni===k?(smer>0?' ▲':' ▼'):''),onclick:()=>{smer=razeni===k?-smer:1;razeni=k;vykresli()}})))));
+ const tb=el('tbody');tab.append(tb);let min;
+ for(const d of v){
+  if(!razeni&&misto(d)!==min){min=misto(d);tb.append(el('tr',{className:'skup'},el('td',{colSpan:8,textContent:min})))}
+  tb.append(el('tr',{},el('td',{className:'o'},d.obrazek?el('img',{src:obrUrl(d.obrazek),alt:''}):''),...SLOUPCE.map(([k])=>el('td',{textContent:hodnota(d,k),onclick:()=>ukaz(d)}))));
+ }
+ out.append(el('div',{className:'tab'},tab));
+}
+function csv(v){
+ const q=x=>'"'+String(x).replace(/^[=+@]/,"'$&").replace(/"/g,'""')+'"';
+ const text=[SLOUPCE.map(s=>s[1]),...v.map(d=>SLOUPCE.map(([k])=>hodnota(d,k)))].map(r=>r.map(q).join(';')).join('\r\n');
+ el('a',{href:URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv'})),download:'desky.csv'}).click();
+}
+function statistiky(out,v){
+ const pocty=fn=>{const m={};for(const d of v){const k=fn(d);if(k)m[k]=(m[k]||0)+1}return Object.entries(m)};
+ const roky=v.map(rokD).filter(Boolean);
+ out.append(el('p',{className:'nastroje'},el('button',{textContent:'🖨 Tisk statistik / PDF',onclick:()=>print()})));
+ out.append(el('div',{className:'cisla'},...[['desek',v.length],['interpretů',pocty(d=>d.autor!=='-'&&d.autor.toLowerCase()).length],['vydavatelství',pocty(FILTRY.vyd[1]).length],['nejstarší',roky.length?Math.min(...roky):'—'],['nejnovější',roky.length?Math.max(...roky):'—'],['má obal',v.length?Math.round(100*v.filter(d=>d.obrazek).length/v.length)+' %':'—']].map(([n,c])=>el('div',{className:'panel'},el('b',{textContent:c}),n))));
+ const panely=el('div',{className:'panely'});out.append(panely);
+ const graf=(nazev,data,klik,podlePoctu=true)=>{
+  data.sort((a,b)=>podlePoctu?b[1]-a[1]:a[0].localeCompare(b[0],'cs',{numeric:true}));data=data.slice(0,12);
+  const max=Math.max(1,...data.map(x=>x[1]));
+  panely.append(el('div',{className:'panel'},el('h3',{textContent:nazev}),...data.map(([k,n])=>{const i=el('i');i.style.width=100*n/max+'%';
+   return el('div',{className:'graf',title:'Zobrazit v tabulce',onclick:()=>{klik(k);prepni('tabulka')}},el('span',{textContent:k}),el('span',{},i),el('b',{textContent:n}))})))};
+ const vyber=id=>k=>$(id).value=k, hledej=k=>$('#hledat').value=k;
+ graf('Žánry',pocty(d=>d.zanr.toLowerCase()),vyber('#filtr'));
+ graf('Desetiletí vydání',pocty(FILTRY.dek[1]),vyber('#x_dek'),false);
+ graf('Nejčastější interpreti',pocty(d=>d.autor!=='-'&&d.autor),hledej);
+ graf('Nejčastější vydavatelství',pocty(FILTRY.vyd[1]),vyber('#x_vyd'));
+ graf('Obsazení skříněk a řad',pocty(misto),vyber('#x_umist'),false);
+ graf('Kvalita',pocty(FILTRY.kval[1]),vyber('#x_kval'),false);
+}
+function ukaz(d){
+ const rada=desky.filter(x=>misto(x)===misto(d)),i=rada.findIndex(x=>x.id==d.id);
+ const radek=(a,b)=>el('tr',{},el('th',{textContent:a}),el('td',{textContent:b||'—'}));
+ const soused=(x,z)=>x?el('button',{textContent:z+' '+x.nazev,onclick:()=>ukaz(x)}):'';
+ detail.replaceChildren(el('div',{className:'det'},d.obrazek?el('img',{src:obrUrl(d.obrazek),alt:'Obal'}):'',
+  el('div',{},el('h2',{textContent:d.nazev}),el('table',{},radek('Autor',d.autor),radek('Žánr',d.zanr),radek('Vydavatelství',d.vydavatelstvi),radek('Rok',d.rok),radek('Kvalita',d.kvalita),radek('Umístění',misto(d)),radek('Pozice v řadě',+d.skrinka?`${i+1}. z ${rada.length}`:'')),
+   el('p',{},el('a',{textContent:'Vyhledat na Discogs ↗',target:'_blank',rel:'noopener',href:'https://www.discogs.com/search/?q='+encodeURIComponent(d.autor+' '+d.nazev)}))))),
+  el('p',{className:'lista'},soused(rada[i-1],'←'),soused(rada[i+1],'→')),
+  el('p',{className:'lista'},el('button',{className:'hl',textContent:'Upravit',onclick:()=>{detail.close();otevri(d)}}),el('button',{textContent:'Zavřít',onclick:()=>detail.close()})));
+ if(!detail.open)detail.showModal();
+}
+vykresli=function(){
+ const v=filtruj(),out=$('#seznam');out.replaceChildren();
+ $('#pocet').textContent=`Zobrazeno ${v.length} z ${desky.length} desek`;
+ for(const b of nav.children)b.className=b.dataset.p===pohled?'akt':'';
+ out.append(el('h2',{id:'titulek',textContent:`Moje sbírka desek – ${v.length} položek, ${new Date().toLocaleDateString('cs-CZ')}`}));
+ ({katalog,tabulka,stat:statistiky})[pohled](out,v);
+};
+$('#hledat').oninput=$('#filtr').onchange=()=>vykresli();
 nacti();
 </script>
 </body>
