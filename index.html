@@ -260,7 +260,7 @@ function statistiky(out,v){
 function ukaz(d){
  const rada=desky.filter(x=>misto(x)===misto(d)),i=rada.findIndex(x=>x.id==d.id);
  const radek=(a,b)=>el('tr',{},el('th',{textContent:a}),el('td',{textContent:b||'—'}));
- const soused=(x,z)=>x?el('button',{textContent:z+' '+x.nazev,onclick:()=>ukaz(x)}):'';
+ const soused=(x,z)=>x?el('button',{textContent:z,title:x.nazev,onclick:()=>ukaz(x)}):'';
  detail.replaceChildren(el('div',{className:'det'},d.obrazek?el('img',{src:obrUrl(d.obrazek),alt:'Obal'}):'',
   el('div',{},el('h2',{textContent:d.nazev}),el('table',{},radek('Autor',d.autor),radek('Žánr',d.zanr),radek('Vydavatelství',d.vydavatelstvi),radek('Rok',d.rok),radek('Kvalita',d.kvalita),radek('Umístění',misto(d)),radek('Pozice v řadě',+d.skrinka?`${i+1}. z ${rada.length}`:'')),
    el('p',{},el('a',{textContent:'Vyhledat na Discogs ↗',target:'_blank',rel:'noopener',href:'https://www.discogs.com/search/?q='+encodeURIComponent(d.autor+' '+d.nazev)})))),
