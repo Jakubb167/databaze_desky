@@ -48,6 +48,11 @@ thead th{background:#5a1f3c;color:#fff}tbody tr:hover{background:#f2a93b22}
 .sipky{display:flex;justify-content:space-between}.sipka{width:56px;height:56px;border-radius:50%;padding:0;font-size:24px;background:var(--akc);color:#fff}
 @media print{body{background:#fff}.misto{border:0;background:none;padding:0}}
 .dc{border-top:2px solid var(--akc);margin-top:14px}.dc select{max-width:100%}.dc table{font-size:14px}
+.deska.mimo,tbody tr.mimo{background:#e5484d24}.deska.mimo{border-color:#e5484d99}.stitek{display:inline-block;background:#c93c41;color:#fff;border-radius:6px;padding:0 8px;margin:2px 6px 2px 0;font-size:12px}
+label.zask>input{display:inline;width:auto;margin-right:6px}
+.nakres svg{width:100%;height:auto;display:block}.svit{fill:#ffe100;stroke:#fff;stroke-width:3;filter:drop-shadow(0 0 10px #ffe100);animation:blik .7s ease-in-out infinite alternate}@keyframes blik{to{fill:#ff2a00}}.kde{font-size:17px;font-weight:700;text-align:center}
+.siroky{grid-column:1/-1}.kolac{width:140px;height:140px;border-radius:50%;margin:auto}
+.sloupce{display:flex;align-items:flex-end;gap:3px;overflow-x:auto}.sloupce span{flex:1;min-width:16px;height:170px;display:flex;flex-direction:column;justify-content:flex-end;text-align:center}.sloupce i{background:linear-gradient(#f2a93b,#b4472a);border-radius:3px 3px 0 0;min-height:2px}
 </style>
 </head>
 <body>
@@ -72,6 +77,7 @@ thead th{background:#5a1f3c;color:#fff}tbody tr:hover{background:#f2a93b22}
 <label>Řada (např. 1, 2, 1L, 1R)<input name="rada"></label>
 <label>Umístit<select name="po"></select></label>
 <label>Datum zařazení do sbírky<input name="datum" type="date"></label>
+<label class="zask"><input name="mimo" type="checkbox" value="1"> Deska je dočasně mimo sbírku</label>
 <label>Obrázek obalu<input name="soubor" type="file" accept="image/*"></label>
 <p class="lista"><button class="hl">Uložit</button><button type="button" onclick="okno.close()">Zrušit</button></p>
 </form></dialog>
@@ -148,6 +154,7 @@ function otevri(d, vedle, po) {
   $('#nadpis').textContent = d ? 'Upravit desku' : 'Nová deska';
   for (const n of ['autor','nazev','zanr','vydavatelstvi','rok','kvalita']) f[n].value = d ? d[n] : '';
   f.datum.value = d ? d.datum || '' : new Date().toLocaleDateString('sv');
+  f.mimo.checked = !!d && +d.mimo === 1;
   const m = d || vedle || {skrinka:0, rada:''};
   f.skrinka.value = m.skrinka; f.rada.value = m.rada;
   // při úpravě předvybere současné místo
@@ -199,6 +206,7 @@ const FILTRY={
  umist:['Všechna umístění',misto],
  dek:['Všechna desetiletí',d=>rokD(d)?Math.floor(rokD(d)/10)*10+'. léta':'bez roku'],
  kval:['Jakákoli kvalita',d=>d.kvalita?'kvalita '+d.kvalita:'bez hodnocení'],
+ mimo:['Ve sbírce i mimo',d=>+d.mimo?'mimo sbírku':'ve sbírce'],
  obr:['S obalem i bez',d=>d.obrazek?'s obalem':'bez obalu']};
 const nav=el('nav'); $('header h1').after(nav);
 for(const [k,n] of [['katalog','💿 Katalog'],['tabulka','📋 Tabulka a export'],['stat','📊 Statistiky']]){
@@ -224,8 +232,8 @@ function katalog(out,v){
  for(const d of v){
   const nova=misto(d)!==min;min=misto(d);const vk=vse&&!mrizka;
   if(nova){box.append(el('h2',{textContent:min}));if(vk)box.append(mezera(d,0))}
-  box.append(el('div',{className:'deska'},obalEl(d),
-   el('div',{className:'info',onclick:()=>ukaz(d)},el('b',{textContent:d.nazev}),el('span',{textContent:d.autor||'—'}),el('br'),el('span',{className:'misto',textContent:'📍 '+(+d.skrinka?`Skříňka ${d.skrinka} · řada ${d.rada} · ${d.poradi}. v pořadí`:'Nezařazeno')}),el('br'),el('small',{textContent:[d.rok,d.zanr,d.vydavatelstvi].filter(Boolean).join(' · ')})),
+  box.append(el('div',{className:'deska'+(+d.mimo?' mimo':'')},obalEl(d),
+   el('div',{className:'info',onclick:()=>ukaz(d)},el('b',{textContent:d.nazev}),+d.mimo?el('span',{className:'stitek',textContent:'Mimo sbírku'}):'',el('span',{textContent:d.autor||'—'}),el('br'),el('span',{className:'misto',textContent:'📍 '+(+d.skrinka?`Skříňka ${d.skrinka} · řada ${d.rada} · ${d.poradi}. v pořadí`:'Nezařazeno')}),el('br'),el('small',{textContent:[d.rok,d.zanr,d.vydavatelstvi].filter(Boolean).join(' · ')})),
    el('button',{textContent:'✎',title:'Upravit',onclick:()=>otevri(d)})));
   if(vk)box.append(mezera(d,d.id));else box.lastChild.style.marginBottom='10px';
  }
@@ -246,7 +254,7 @@ function tabulka(out,v){
  const tb=el('tbody');tab.append(tb);let min;
  for(const d of v){
   if(!razeni&&misto(d)!==min){min=misto(d);tb.append(el('tr',{className:'skup'},el('td',{colSpan:9,textContent:min})))}
-  tb.append(el('tr',{},el('td',{className:'o'},d.obrazek?el('img',{src:obrUrl(d.obrazek),alt:''}):''),...SLOUPCE.map(([k])=>el('td',{textContent:hodnota(d,k),onclick:()=>ukaz(d)}))));
+  tb.append(el('tr',{className:+d.mimo?'mimo':''},el('td',{className:'o'},d.obrazek?el('img',{src:obrUrl(d.obrazek),alt:''}):''),...SLOUPCE.map(([k])=>el('td',{textContent:hodnota(d,k),onclick:()=>ukaz(d)}))));
  }
  out.append(el('div',{className:'tab'},tab));
 }
@@ -273,14 +281,16 @@ function statistiky(out,v){
  graf('Nejčastější vydavatelství',pocty(FILTRY.vyd[1]),vyber('#x_vyd'));
  graf('Obsazení skříněk a řad',pocty(misto),vyber('#x_umist'),false);
  graf('Kvalita',pocty(FILTRY.kval[1]),vyber('#x_kval'),false);
+ dalsi(out,panely,v,graf,pocty);
 }
 function ukaz(d){
  const rada=desky.filter(x=>misto(x)===misto(d)),i=rada.findIndex(x=>x.id==d.id);
  const radek=(a,b)=>el('tr',{},el('th',{textContent:a}),el('td',{textContent:b||'—'}));
  const soused=(x,z)=>x?el('button',{className:'sipka',textContent:z,title:x.nazev,onclick:()=>ukaz(x)}):'';
  detail.replaceChildren(el('div',{className:'det'},d.obrazek?el('img',{src:obrUrl(d.obrazek),alt:'Obal'}):'',
-  el('div',{},el('h2',{textContent:d.nazev}),el('table',{},radek('Autor',d.autor),radek('Žánr',d.zanr),radek('Vydavatelství',d.vydavatelstvi),radek('Rok',d.rok),radek('Kvalita',d.kvalita),radek('Umístění',misto(d)),radek('Zařazeno do sbírky',cz(d.datum)),radek('Pozice v řadě',+d.skrinka?`${i+1}. z ${rada.length}`:'')),
+  el('div',{},el('h2',{textContent:d.nazev}),el('table',{},radek('Autor',d.autor),radek('Žánr',d.zanr),radek('Vydavatelství',d.vydavatelstvi),radek('Rok',d.rok),radek('Kvalita',d.kvalita),radek('Stav',+d.mimo?'Dočasně mimo sbírku':'Ve sbírce'),radek('Umístění',misto(d)),radek('Zařazeno do sbírky',cz(d.datum)),radek('Pozice v řadě',+d.skrinka?`${i+1}. z ${rada.length}`:'')),
    el('p',{},el('a',{textContent:'Vyhledat na Discogs ↗',target:'_blank',rel:'noopener',href:'https://www.discogs.com/search/?q='+encodeURIComponent(d.autor+' '+d.nazev)})))),
+  nakres(d,i,rada.length),
   el('p',{className:'sipky'},soused(rada[i-1],'❮')||el('span'),soused(rada[i+1],'❯')||el('span')),
   el('p',{className:'lista'},el('button',{className:'hl',textContent:'Upravit',onclick:()=>{detail.close();otevri(d)}}),el('button',{textContent:'Zavřít',onclick:()=>detail.close()})));
  if(!detail.open)detail.showModal();
@@ -335,8 +345,54 @@ async function ukazVydani(id,obsah){
    el('p',{},el('a',{textContent:'Data z Discogs – otevřít vydání ↗',target:'_blank',rel:'noopener',href:'https://www.discogs.com/release/'+id})));
  }catch(e){obsah.replaceChildren(el('p',{textContent:'Discogs: '+e.message}))}
 }
+// ===== nákres skříněk =====
+// [x, y, šířka, výška] míst pro desky
+const MISTA={'1|1L':[22,82,42,112],'1|1R':[116,82,42,112],'3|1':[692,82,146,112],'3|2':[692,208,146,112]};
+function nakres(d,i,n){
+ const box=el('div',{className:'nakres'},el('h3',{textContent:'Kde desku najdeš'})), m=MISTA[d.skrinka+'|'+d.rada];
+ const r=(x,y,w,h,t)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" ${t}/>`;
+ const drevo='fill="#b37a47" stroke="#4a2c17" stroke-width="4"', tma='fill="#3a2415"', cara='stroke="#4a2c17" stroke-width="4"';
+ let s=r(0,330,860,8,'fill="#0003"');
+ for(const [x,w] of [[10,160],[172,340],[514,164],[680,170]])s+=r(x,70,w,260,drevo);
+ for(const [x,w] of [[20,140],[524,144],[690,150]])s+=r(x,80,w,114,tma)+r(x,208,w,112,tma);
+ s+=r(184,82,316,58,tma)+r(174,154,336,174,'fill="#fff"')+`<path d="M172 152H512M342 152V330" ${cara}/>`;
+ for(const x of [206,376])s+=r(x,188,102,108,'fill="#c0ab90" '+cara)+`<path d="M${x} 242h102" ${cara}/>`;
+ for(const x of [325,353])s+=r(x,220,6,44,'rx="3" fill="#8d6a3f"');
+ for(const [x,y,w,v] of Object.values(MISTA))for(let k=0;k+4<=w;k+=6)s+=r(x+k,y+4,4,v-4,`fill="${['#d9c8b0','#7d8f99','#a66a5b','#55606e'][k/6%4]}" opacity=".4"`);
+ if(m){const [x,y,w,v]=m, sirka=Math.max(10,w/n), px=x+(n>1?i*(w-sirka)/(n-1):(w-sirka)/2), c=px+sirka/2;
+  const bx=Math.min(830,Math.max(30,c));
+  s+=r(x-4,y-4,w+8,v+6,'fill="none" stroke="#ffe100" stroke-width="4"')
+   +r(px,y-6,sirka,v+6,'class="svit"')
+   +`<g class="sipecka"><path d="M${bx-16} 46L${c} ${y-6}L${bx+16} 46Z" fill="#e00" stroke="#fff" stroke-width="3"/><circle cx="${bx}" cy="30" r="27" fill="#e00" stroke="#fff" stroke-width="4"/><text x="${bx}" y="40" text-anchor="middle" font-size="28" font-weight="700" fill="#fff">${i+1}</text></g>`;}
+ const svg=el('div');svg.innerHTML=`<svg viewBox="0 0 860 340" role="img" aria-label="Nákres skříněk">${s}</svg>`;
+ box.append(svg,el('p',{className:'kde',textContent:m?`Skříňka ${d.skrinka}, řada ${d.rada}: ${i+1}. zleva z ${n}${+d.mimo?' (teď mimo sbírku)':''}`:'Tato deska v nákresu nemá své místo.'}));
+ return box;
+}
+// ===== další statistiky =====
+function dalsi(out,panely,v,graf,pocty){
+ const s=v.filter(d=>rokD(d)), procent=n=>v.length?Math.round(100*n/v.length):0;
+ const panel=(nazev,...obsah)=>{const p=el('div',{className:'panel'},el('h3',{textContent:nazev}),...obsah);panely.append(p);return p};
+ const nej=fn=>pocty(fn).sort((a,b)=>b[1]-a[1])[0];
+ const rok=nej(rokD), aut=nej(d=>d.autor!=='-'&&d.autor), stare=[...s].sort((a,b)=>rokD(a)-rokD(b))[0];
+ const veta=(a,b)=>el('p',{},a+': ',el('b',{textContent:b}));
+ panel('Zajímavosti',veta('Průměrný rok vydání',s.length?Math.round(s.reduce((x,d)=>x+rokD(d),0)/s.length):'—'),
+  veta('Nejsilnější ročník',rok?`${rok[0]} (${rok[1]} desek)`:'—'),veta('Nejčastější interpret',aut?`${aut[0]} (${aut[1]}×)`:'—'),
+  veta('Nejstarší deska',stare?`${stare.nazev} (${rokD(stare)})`:'—'),veta('Dvojalba (2LP)',v.filter(d=>/2\s*LP/i.test(d.nazev)).length),
+  veta('Mimo sbírku',v.filter(d=>+d.mimo).length),veta('Odhad délky poslechu',`asi ${Math.round(v.length*40/60)} hodin (40 min na desku)`));
+ const dom=procent(v.filter(d=>/supraphon|panton|opus/i.test(d.vydavatelstvi)).length);
+ const kolac=el('div',{className:'kolac'});kolac.style.background=`conic-gradient(var(--akc) ${dom}%,#3b8f8a 0)`;
+ panel('Supraphon, Panton a Opus',kolac,veta('🔴 Tyto tři značky',dom+' %'),veta('🟢 Ostatní a neuvedené',100-dom+' %'));
+ const roky=pocty(rokD).filter(x=>+x[0]).sort((a,b)=>a[0]-b[0]), max=Math.max(1,...roky.map(x=>x[1]));
+ panel('Desky podle roku vydání',el('div',{className:'sloupce'},...roky.map(([r,n])=>{const i=el('i',{title:`${r}: ${n}`});i.style.height=100*n/max+'%';return el('span',{},i,el('small',{textContent:"’"+r.slice(2)}))}))).classList.add('siroky');
+ const zanry=pocty(d=>d.zanr.toLowerCase()).sort((a,b)=>b[1]-a[1]).slice(0,8), dek=[...new Set(s.map(d=>Math.floor(rokD(d)/10)*10))].sort();
+ panel('Žánry v jednotlivých desetiletích',el('div',{className:'tab'},el('table',{},el('tr',{},el('th'),...dek.map(x=>el('th',{textContent:x}))),
+  ...zanry.map(([z,c])=>el('tr',{},el('td',{textContent:z}),...dek.map(x=>{const n=s.filter(d=>d.zanr.toLowerCase()===z&&Math.floor(rokD(d)/10)*10===x).length;
+   const td=el('td',{textContent:n||''});if(n)td.style.background=`rgba(214,90,50,${.15+.75*n/c})`;return td})))))).classList.add('siroky');
+ const prir=pocty(d=>(d.datum||'').slice(0,4));
+ if(prir.length)graf('Přírůstky sbírky podle roku zařazení',prir,()=>{},false);
+}
 nacti();
 </script>
-<p style="text-align:center;opacity:.5;font-size:12px">verze 4</p>
+<p style="text-align:center;opacity:.5;font-size:12px">verze 7</p>
 </body>
 </html>
