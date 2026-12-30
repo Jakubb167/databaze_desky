@@ -53,6 +53,7 @@ label.zask>input{display:inline;width:auto;margin-right:6px}
 .nakres svg{width:100%;height:auto;display:block}.svit{fill:#ffe100;stroke:#fff;stroke-width:3;filter:drop-shadow(0 0 10px #ffe100);animation:blik .7s ease-in-out infinite alternate}@keyframes blik{to{fill:#ff2a00}}.kde{font-size:17px;font-weight:700;text-align:center}
 .siroky{grid-column:1/-1}.kolac{width:140px;height:140px;border-radius:50%;margin:auto}
 .sloupce{display:flex;align-items:flex-end;gap:3px;overflow-x:auto}.sloupce span{flex:1;min-width:16px;height:170px;display:flex;flex-direction:column;justify-content:flex-end;text-align:center}.sloupce i{background:linear-gradient(#f2a93b,#b4472a);border-radius:3px 3px 0 0;min-height:2px}
+.kol{margin-top:8px}.kol .akt{background:#f2a93b;color:#1d1330;border-color:#f2a93b;font-weight:700}.prazdno{text-align:center;padding:40px 10px;color:var(--sed)}
 </style>
 </head>
 <body>
@@ -86,14 +87,15 @@ label.zask>input{display:inline;width:auto;margin-right:6px}
 // !!! SEM napiš adresu svého api.php na hostingu (musí začínat https://) !!!
 const API = 'https://meteosazava.wz.cz/desky/api.php';
 
-let desky = [];
+let desky = [], kolekce = 'domov';
 const $ = s => document.querySelector(s);
 const f = $('#f'), okno = $('#okno');
 const el = (tag, vl = {}, ...deti) => { const e = Object.assign(document.createElement(tag), vl); e.append(...deti); return e; };
 const obrUrl = j => new URL('obrazky/' + j, API).href;
 
 async function volej(data) {
-  const r = await fetch(API, data ? {method:'POST', body:data} : {cache:'no-store'});
+  if (data) data.set('kolekce', kolekce);
+  const r = await fetch(data ? API : API + (kolekce === 'sazava' ? '?kolekce=sazava' : ''), data ? {method:'POST', body:data} : {cache:'no-store'});
   const j = await r.json();
   if (!r.ok) { if (r.status === 403) sessionStorage.removeItem('heslo'); throw new Error(j.chyba); }
   return j;
@@ -226,6 +228,7 @@ const obalEl=d=>d.obrazek?el('img',{className:'obal',src:obrUrl(d.obrazek),loadi
 function katalog(out,v){
  const vse=v.length===desky.length;
  out.append(el('p',{className:'nastroje'},el('button',{textContent:mrizka?'☰ Seznam':'▦ Mřížka',onclick:()=>{mrizka=!mrizka;vykresli()}})));
+ if(!v.length)out.append(el('p',{className:'prazdno',textContent:desky.length?'Žádná deska neodpovídá filtrům.':'Tady zatím nejsou žádné desky. Přidej první tlačítkem „+ Nová deska“.'}));
  const box=el('div',{className:mrizka?'mrizka':''});out.append(box);
  const mezera=(d,po)=>el('button',{className:'vlozit',textContent:'＋ vložit desku sem',onclick:()=>otevri(null,d,po)});
  let min;
@@ -290,13 +293,18 @@ function ukaz(d){
  detail.replaceChildren(el('div',{className:'det'},d.obrazek?el('img',{src:obrUrl(d.obrazek),alt:'Obal'}):'',
   el('div',{},el('h2',{textContent:d.nazev}),el('table',{},radek('Autor',d.autor),radek('Žánr',d.zanr),radek('Vydavatelství',d.vydavatelstvi),radek('Rok',d.rok),radek('Kvalita',d.kvalita),radek('Stav',+d.mimo?'Dočasně mimo sbírku':'Ve sbírce'),radek('Umístění',misto(d)),radek('Zařazeno do sbírky',cz(d.datum)),radek('Pozice v řadě',+d.skrinka?`${i+1}. z ${rada.length}`:'')),
    el('p',{},el('a',{textContent:'Vyhledat na Discogs ↗',target:'_blank',rel:'noopener',href:'https://www.discogs.com/search/?q='+encodeURIComponent(d.autor+' '+d.nazev)})))),
-  nakres(d,i,rada.length),
+  kolekce==='sazava'?'':nakres(d,i,rada.length),
   el('p',{className:'sipky'},soused(rada[i-1],'❮')||el('span'),soused(rada[i+1],'❯')||el('span')),
   el('p',{className:'lista'},el('button',{className:'hl',textContent:'Upravit',onclick:()=>{detail.close();otevri(d)}}),el('button',{textContent:'Zavřít',onclick:()=>detail.close()})));
  if(!detail.open)detail.showModal();
  discogs(d);
 }
+const kol=el('div',{className:'lista kol'});nav.before(kol);
+for(const [k,n] of [['domov','🏠 Domov'],['sazava','🏕 Sázava']]){const b=el('button',{textContent:n,onclick:()=>{if(kolekce===k)return;kolekce=k;desky=[];zrus();nacti()}});b.dataset.k=k;kol.append(b)}
+const puvodniVykresli=null;
 vykresli=function(){
+ $('header h1').textContent='Databáze desek'+(kolekce==='sazava'?' – Sázava':'');
+ for(const b of kol.children)b.className=b.dataset.k===kolekce?'akt':'';
  const v=filtruj(),out=$('#seznam');out.replaceChildren();
  $('#pocet').textContent=`Zobrazeno ${v.length} z ${desky.length} desek`;
  for(const b of nav.children)b.className=b.dataset.p===pohled?'akt':'';
@@ -321,10 +329,10 @@ async function discogs(d){
   // nejdřív vinyly, mezi nimi stejný rok
   const body=x=>((x.format||[]).includes('Vinyl')?2:0)+(x.year&&d.rok.includes(x.year)?1:0);
   v.sort((a,b)=>body(b)-body(a));
-  let vybrane;try{vybrane=+localStorage.getItem('dc'+d.id)}catch(e){}
+  let vybrane;try{vybrane=+localStorage.getItem('dc'+kolekce+d.id)}catch(e){}
   if(!v.some(x=>x.id===vybrane))vybrane=v[0].id;
   const obsah=el('div');
-  const vyber=el('select',{onchange:()=>{try{localStorage.setItem('dc'+d.id,vyber.value)}catch(e){}ukazVydani(+vyber.value,obsah)}},
+  const vyber=el('select',{onchange:()=>{try{localStorage.setItem('dc'+kolekce+d.id,vyber.value)}catch(e){}ukazVydani(+vyber.value,obsah)}},
    ...v.map(x=>new Option([x.title,x.year,x.country,x.catno].filter(Boolean).join(' · '),x.id)));
   vyber.value=vybrane;
   box.replaceChildren(el('h3',{textContent:'Informace z Discogs'}),el('label',{textContent:'Nesedí? Vyber správné vydání:'},vyber),obsah);
@@ -393,6 +401,6 @@ function dalsi(out,panely,v,graf,pocty){
 }
 nacti();
 </script>
-<p style="text-align:center;opacity:.5;font-size:12px">verze 7</p>
+<p style="text-align:center;opacity:.5;font-size:12px">verze 8</p>
 </body>
 </html>
