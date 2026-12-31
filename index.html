@@ -75,7 +75,7 @@ label.zask>input{display:inline;width:auto;margin-right:6px}
 <label>Rok<input name="rok"></label>
 <label>Kvalita<input name="kvalita"></label>
 <label>Skříňka (0 = nezařazeno)<input name="skrinka" type="number" min="0"></label>
-<label>Řada (např. 1, 2, 1L, 1R)<input name="rada"></label>
+<label>Řada (např. 1, 2, 1L, 1R)<input name="rada" list="skupiny"></label><datalist id="skupiny"></datalist>
 <label>Umístit<select name="po"></select></label>
 <label>Datum zařazení do sbírky<input name="datum" type="date"></label>
 <label class="zask"><input name="mimo" type="checkbox" value="1"> Deska je dočasně mimo sbírku</label>
@@ -165,6 +165,11 @@ function otevri(d, vedle, po) {
     const i = rada.findIndex(x => x.id == d.id);
     po = i ? rada[i-1].id : 0;
   }
+  const chata=kolekce==='sazava';
+  f.skrinka.parentNode.style.display=chata?'none':'';
+  f.rada.parentNode.firstChild.textContent=chata?'Skupina (název, např. Police v obýváku)':'Řada (např. 1, 2, 1L, 1R)';
+  f.rada.maxLength=chata?60:10;
+  $('#skupiny').replaceChildren(...(chata?[...new Set(desky.map(x=>x.rada).filter(Boolean))].sort():[]).map(x=>new Option(x)));
   mista(po); okno.showModal();
 }
 // zmenší fotku ještě v prohlížeči
@@ -184,6 +189,7 @@ f.onsubmit = async e => {
     data.delete('soubor');
     data.set('akce','ulozit'); data.set('heslo', h); data.set('id', f.dataset.id);
     data.set('rada', f.rada.value.trim());
+    if (kolekce === 'sazava') data.set('skrinka', f.rada.value.trim() ? 1 : 0);
     if (f.soubor.files[0]) data.set('obrazek', await zmensi(f.soubor.files[0]), 'obal.jpg');
     await volej(data); okno.close(); await nacti();
   } catch (err) { alert(err.message); }
@@ -196,13 +202,13 @@ async function smaz(d) {
   data.set('akce','smazat'); data.set('heslo', h); data.set('id', d.id);
   try { await volej(data); await nacti(); } catch (e) { alert(e.message); }
 }
-f.skrinka.oninput = f.rada.oninput = () => mista();
+f.skrinka.oninput = f.rada.oninput = () => { if (kolekce === 'sazava') f.skrinka.value = f.rada.value.trim() ? 1 : 0; mista(); };
 $('#hledat').oninput = $('#filtr').onchange = vykresli;
 $('#nova').onclick = () => otevri();
 // ===== rozšíření: filtry, tabulka, statistiky, detail, export =====
 let pohled='katalog', razeni=null, smer=1, mrizka=false;
 const rokD=d=>+((d.rok.match(/(19|20)\d\d/)||[])[0]||0);
-const misto=d=>+d.skrinka?`Skříňka ${d.skrinka} · řada ${d.rada}`:'Nezařazené';
+const misto=d=>kolekce==='sazava'?(d.rada||'Bez skupiny'):+d.skrinka?`Skříňka ${d.skrinka} · řada ${d.rada}`:'Nezařazené';
 const FILTRY={
  vyd:['Všechna vydavatelství',d=>d.vydavatelstvi.toLowerCase()],
  umist:['Všechna umístění',misto],
@@ -236,14 +242,14 @@ function katalog(out,v){
   const nova=misto(d)!==min;min=misto(d);const vk=vse&&!mrizka;
   if(nova){box.append(el('h2',{textContent:min}));if(vk)box.append(mezera(d,0))}
   box.append(el('div',{className:'deska'+(+d.mimo?' mimo':'')},obalEl(d),
-   el('div',{className:'info',onclick:()=>ukaz(d)},el('b',{textContent:d.nazev}),+d.mimo?el('span',{className:'stitek',textContent:'Mimo sbírku'}):'',el('span',{textContent:d.autor||'—'}),el('br'),el('span',{className:'misto',textContent:'📍 '+(+d.skrinka?`Skříňka ${d.skrinka} · řada ${d.rada} · ${d.poradi}. v pořadí`:'Nezařazeno')}),el('br'),el('small',{textContent:[d.rok,d.zanr,d.vydavatelstvi].filter(Boolean).join(' · ')})),
+   el('div',{className:'info',onclick:()=>ukaz(d)},el('b',{textContent:d.nazev}),+d.mimo?el('span',{className:'stitek',textContent:'Mimo sbírku'}):'',el('span',{textContent:d.autor||'—'}),el('br'),el('span',{className:'misto',textContent:'📍 '+(kolekce==='sazava'?(d.rada?`${d.rada} · ${d.poradi}. v pořadí`:'Bez skupiny'):+d.skrinka?`Skříňka ${d.skrinka} · řada ${d.rada} · ${d.poradi}. v pořadí`:'Nezařazeno')}),el('br'),el('small',{textContent:[d.rok,d.zanr,d.vydavatelstvi].filter(Boolean).join(' · ')})),
    el('button',{textContent:'✎',title:'Upravit',onclick:()=>otevri(d)})));
   if(vk)box.append(mezera(d,d.id));else box.lastChild.style.marginBottom='10px';
  }
 }
 const SLOUPCE=[['autor','Autor'],['nazev','Název'],['zanr','Žánr'],['vydavatelstvi','Vydavatelství'],['rok','Rok'],['kvalita','Kvalita'],['datum','Zařazeno'],['misto','Umístění']];
 const cz=x=>x?x.split('-').reverse().map(Number).join('. '):'';
-const hodnota=(d,k)=>k==='datum'?cz(d.datum):k==='misto'?(+d.skrinka?`${d.skrinka} / ${d.rada} / ${d.poradi}`:'—'):d[k];
+const hodnota=(d,k)=>k==='datum'?cz(d.datum):k==='misto'?(+d.skrinka?(kolekce==='sazava'?`${d.rada} / ${d.poradi}`:`${d.skrinka} / ${d.rada} / ${d.poradi}`):'—'):d[k];
 function tabulka(out,v){
  if(razeni)v=[...v].sort((a,b)=>smer*String((razeni==='datum'?a.datum:hodnota(a,razeni))||'').localeCompare(String((razeni==='datum'?b.datum:hodnota(b,razeni))||''),'cs',{numeric:true}));
  const tab=el('table');
@@ -282,7 +288,7 @@ function statistiky(out,v){
  graf('Desetiletí vydání',pocty(FILTRY.dek[1]),vyber('#x_dek'),false);
  graf('Nejčastější interpreti',pocty(d=>d.autor!=='-'&&d.autor),hledej);
  graf('Nejčastější vydavatelství',pocty(FILTRY.vyd[1]),vyber('#x_vyd'));
- graf('Obsazení skříněk a řad',pocty(misto),vyber('#x_umist'),false);
+ graf(kolekce==='sazava'?'Počet desek ve skupinách':'Obsazení skříněk a řad',pocty(misto),vyber('#x_umist'),false);
  graf('Kvalita',pocty(FILTRY.kval[1]),vyber('#x_kval'),false);
  dalsi(out,panely,v,graf,pocty);
 }
@@ -291,7 +297,7 @@ function ukaz(d){
  const radek=(a,b)=>el('tr',{},el('th',{textContent:a}),el('td',{textContent:b||'—'}));
  const soused=(x,z)=>x?el('button',{className:'sipka',textContent:z,title:x.nazev,onclick:()=>ukaz(x)}):'';
  detail.replaceChildren(el('div',{className:'det'},d.obrazek?el('img',{src:obrUrl(d.obrazek),alt:'Obal'}):'',
-  el('div',{},el('h2',{textContent:d.nazev}),el('table',{},radek('Autor',d.autor),radek('Žánr',d.zanr),radek('Vydavatelství',d.vydavatelstvi),radek('Rok',d.rok),radek('Kvalita',d.kvalita),radek('Stav',+d.mimo?'Dočasně mimo sbírku':'Ve sbírce'),radek('Umístění',misto(d)),radek('Zařazeno do sbírky',cz(d.datum)),radek('Pozice v řadě',+d.skrinka?`${i+1}. z ${rada.length}`:'')),
+  el('div',{},el('h2',{textContent:d.nazev}),el('table',{},radek('Autor',d.autor),radek('Žánr',d.zanr),radek('Vydavatelství',d.vydavatelstvi),radek('Rok',d.rok),radek('Kvalita',d.kvalita),radek('Stav',+d.mimo?'Dočasně mimo sbírku':'Ve sbírce'),radek('Umístění',misto(d)),radek('Zařazeno do sbírky',cz(d.datum)),radek(kolekce==='sazava'?'Pozice ve skupině':'Pozice v řadě',+d.skrinka?`${i+1}. z ${rada.length}`:'')),
    el('p',{},el('a',{textContent:'Vyhledat na Discogs ↗',target:'_blank',rel:'noopener',href:'https://www.discogs.com/search/?q='+encodeURIComponent(d.autor+' '+d.nazev)})))),
   kolekce==='sazava'?'':nakres(d,i,rada.length),
   el('p',{className:'sipky'},soused(rada[i-1],'❮')||el('span'),soused(rada[i+1],'❯')||el('span')),
@@ -401,6 +407,6 @@ function dalsi(out,panely,v,graf,pocty){
 }
 nacti();
 </script>
-<p style="text-align:center;opacity:.5;font-size:12px">verze 8</p>
+<p style="text-align:center;opacity:.5;font-size:12px">verze 9</p>
 </body>
 </html>
