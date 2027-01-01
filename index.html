@@ -54,6 +54,7 @@ label.zask>input{display:inline;width:auto;margin-right:6px}
 .siroky{grid-column:1/-1}.kolac{width:140px;height:140px;border-radius:50%;margin:auto}
 .sloupce{display:flex;align-items:flex-end;gap:3px;overflow-x:auto}.sloupce span{flex:1;min-width:16px;height:170px;display:flex;flex-direction:column;justify-content:flex-end;text-align:center}.sloupce i{background:linear-gradient(#f2a93b,#b4472a);border-radius:3px 3px 0 0;min-height:2px}
 .kol{margin-top:8px}.kol .akt{background:#f2a93b;color:#1d1330;border-color:#f2a93b;font-weight:700}.prazdno{text-align:center;padding:40px 10px;color:var(--sed)}
+.prejm{float:right;font:13px system-ui,sans-serif;padding:3px 10px}
 </style>
 </head>
 <body>
@@ -240,7 +241,7 @@ function katalog(out,v){
  let min;
  for(const d of v){
   const nova=misto(d)!==min;min=misto(d);const vk=vse&&!mrizka;
-  if(nova){box.append(el('h2',{textContent:min}));if(vk)box.append(mezera(d,0))}
+  if(nova){box.append(el('h2',{textContent:min},kolekce==='sazava'&&d.rada?el('button',{className:'nastroje prejm',textContent:'✎ přejmenovat',title:'Přejmenovat celou skupinu',onclick:()=>prejmenuj(d.rada)}):''));if(vk)box.append(mezera(d,0))}
   box.append(el('div',{className:'deska'+(+d.mimo?' mimo':'')},obalEl(d),
    el('div',{className:'info',onclick:()=>ukaz(d)},el('b',{textContent:d.nazev}),+d.mimo?el('span',{className:'stitek',textContent:'Mimo sbírku'}):'',el('span',{textContent:d.autor||'—'}),el('br'),el('span',{className:'misto',textContent:'📍 '+(kolekce==='sazava'?(d.rada?`${d.rada} · ${d.poradi}. v pořadí`:'Bez skupiny'):+d.skrinka?`Skříňka ${d.skrinka} · řada ${d.rada} · ${d.poradi}. v pořadí`:'Nezařazeno')}),el('br'),el('small',{textContent:[d.rok,d.zanr,d.vydavatelstvi].filter(Boolean).join(' · ')})),
    el('button',{textContent:'✎',title:'Upravit',onclick:()=>otevri(d)})));
@@ -359,6 +360,14 @@ async function ukazVydani(id,obsah){
    el('p',{},el('a',{textContent:'Data z Discogs – otevřít vydání ↗',target:'_blank',rel:'noopener',href:'https://www.discogs.com/release/'+id})));
  }catch(e){obsah.replaceChildren(el('p',{textContent:'Discogs: '+e.message}))}
 }
+async function prejmenuj(stara){
+ const nova=(prompt('Nový název skupiny:',stara)||'').trim();
+ if(!nova||nova===stara)return;
+ if(desky.some(x=>x.rada===nova)&&!confirm(`Skupina „${nova}“ už existuje. Sloučit obě skupiny dohromady?`))return;
+ const h=heslo();if(!h)return;
+ const data=new FormData();data.set('akce','prejmenovat');data.set('heslo',h);data.set('stara',stara);data.set('nova',nova);
+ try{await volej(data);await nacti()}catch(e){alert(e.message)}
+}
 // ===== nákres skříněk =====
 // [x, y, šířka, výška] míst pro desky
 const MISTA={'1|1L':[22,82,42,112],'1|1R':[116,82,42,112],'3|1':[692,82,146,112],'3|2':[692,208,146,112]};
@@ -407,6 +416,6 @@ function dalsi(out,panely,v,graf,pocty){
 }
 nacti();
 </script>
-<p style="text-align:center;opacity:.5;font-size:12px">verze 9</p>
+<p style="text-align:center;opacity:.5;font-size:12px">verze 10</p>
 </body>
 </html>
