@@ -364,7 +364,6 @@ const skupiny=()=>[...new Set(desky.filter(x=>+x.skrinka&&x.rada).map(x=>x.rada)
 function nastrojeSkupiny(n){
  const s=skupiny(),i=s.indexOf(n),t=(txt,title,fn,skryt)=>el('button',{textContent:txt,title,onclick:fn,hidden:skryt});
  return el('span',{className:'nastroje prejm'},
-  t('▲','Přesunout skupinu výš',()=>presunSkupinu(n,s[i-1],'pred'),i<1),t('▼','Přesunout skupinu níž',()=>presunSkupinu(n,s[i+1],'za'),i>=s.length-1),
   t('⇅','Přesunout před / za jinou skupinu',()=>otevriPresun(n),s.length<2),t('✎ přejmenovat','Přejmenovat celou skupinu',()=>prejmenuj(n)));
 }
 async function presunSkupinu(nazev,cil,pozice){
@@ -435,6 +434,6 @@ function dalsi(out,panely,v,graf,pocty){
 }
 nacti();
 </script>
-<p style="text-align:center;opacity:.5;font-size:12px">verze 11</p>
+<p style="text-align:center;opacity:.5;font-size:12px">verze 12</p>
 </body>
 </html>
