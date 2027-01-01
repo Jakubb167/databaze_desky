@@ -54,7 +54,7 @@ label.zask>input{display:inline;width:auto;margin-right:6px}
 .siroky{grid-column:1/-1}.kolac{width:140px;height:140px;border-radius:50%;margin:auto}
 .sloupce{display:flex;align-items:flex-end;gap:3px;overflow-x:auto}.sloupce span{flex:1;min-width:16px;height:170px;display:flex;flex-direction:column;justify-content:flex-end;text-align:center}.sloupce i{background:linear-gradient(#f2a93b,#b4472a);border-radius:3px 3px 0 0;min-height:2px}
 .kol{margin-top:8px}.kol .akt{background:#f2a93b;color:#1d1330;border-color:#f2a93b;font-weight:700}.prazdno{text-align:center;padding:40px 10px;color:var(--sed)}
-.prejm{float:right;font:13px system-ui,sans-serif;padding:3px 10px}
+.prejm{float:right}.prejm button{font:13px system-ui,sans-serif;padding:3px 10px;margin-left:4px}.prejm button[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -241,7 +241,7 @@ function katalog(out,v){
  let min;
  for(const d of v){
   const nova=misto(d)!==min;min=misto(d);const vk=vse&&!mrizka;
-  if(nova){box.append(el('h2',{textContent:min},kolekce==='sazava'&&d.rada?el('button',{className:'nastroje prejm',textContent:'✎ přejmenovat',title:'Přejmenovat celou skupinu',onclick:()=>prejmenuj(d.rada)}):''));if(vk)box.append(mezera(d,0))}
+  if(nova){box.append(el('h2',{textContent:min},kolekce==='sazava'&&d.rada?nastrojeSkupiny(d.rada):''));if(vk)box.append(mezera(d,0))}
   box.append(el('div',{className:'deska'+(+d.mimo?' mimo':'')},obalEl(d),
    el('div',{className:'info',onclick:()=>ukaz(d)},el('b',{textContent:d.nazev}),+d.mimo?el('span',{className:'stitek',textContent:'Mimo sbírku'}):'',el('span',{textContent:d.autor||'—'}),el('br'),el('span',{className:'misto',textContent:'📍 '+(kolekce==='sazava'?(d.rada?`${d.rada} · ${d.poradi}. v pořadí`:'Bez skupiny'):+d.skrinka?`Skříňka ${d.skrinka} · řada ${d.rada} · ${d.poradi}. v pořadí`:'Nezařazeno')}),el('br'),el('small',{textContent:[d.rok,d.zanr,d.vydavatelstvi].filter(Boolean).join(' · ')})),
    el('button',{textContent:'✎',title:'Upravit',onclick:()=>otevri(d)})));
@@ -360,6 +360,25 @@ async function ukazVydani(id,obsah){
    el('p',{},el('a',{textContent:'Data z Discogs – otevřít vydání ↗',target:'_blank',rel:'noopener',href:'https://www.discogs.com/release/'+id})));
  }catch(e){obsah.replaceChildren(el('p',{textContent:'Discogs: '+e.message}))}
 }
+const skupiny=()=>[...new Set(desky.filter(x=>+x.skrinka&&x.rada).map(x=>x.rada))];
+function nastrojeSkupiny(n){
+ const s=skupiny(),i=s.indexOf(n),t=(txt,title,fn,skryt)=>el('button',{textContent:txt,title,onclick:fn,hidden:skryt});
+ return el('span',{className:'nastroje prejm'},
+  t('▲','Přesunout skupinu výš',()=>presunSkupinu(n,s[i-1],'pred'),i<1),t('▼','Přesunout skupinu níž',()=>presunSkupinu(n,s[i+1],'za'),i>=s.length-1),
+  t('⇅','Přesunout před / za jinou skupinu',()=>otevriPresun(n),s.length<2),t('✎ přejmenovat','Přejmenovat celou skupinu',()=>prejmenuj(n)));
+}
+async function presunSkupinu(nazev,cil,pozice){
+ const h=heslo();if(!h)return;
+ const data=new FormData();data.set('akce','presunout_skupinu');data.set('heslo',h);data.set('nazev',nazev);data.set('cil',cil);data.set('pozice',pozice);
+ try{await volej(data);presun.close();await nacti()}catch(e){alert(e.message)}
+}
+const presun=el('dialog',{id:'presun'});document.body.append(presun);
+function otevriPresun(n){
+ const poz=el('select',{},new Option('před skupinu','pred'),new Option('za skupinu','za')),cil=el('select',{},...skupiny().filter(x=>x!==n).map(x=>new Option(x,x)));
+ presun.replaceChildren(el('h3',{textContent:`Přesunout skupinu „${n}“`}),el('label',{textContent:'Kam'},poz),el('label',{textContent:'Skupina'},cil),
+  el('p',{className:'lista'},el('button',{className:'hl',textContent:'Přesunout',onclick:()=>presunSkupinu(n,cil.value,poz.value)}),el('button',{textContent:'Zrušit',onclick:()=>presun.close()})));
+ presun.showModal();
+}
 async function prejmenuj(stara){
  const nova=(prompt('Nový název skupiny:',stara)||'').trim();
  if(!nova||nova===stara)return;
@@ -416,6 +435,6 @@ function dalsi(out,panely,v,graf,pocty){
 }
 nacti();
 </script>
-<p style="text-align:center;opacity:.5;font-size:12px">verze 10</p>
+<p style="text-align:center;opacity:.5;font-size:12px">verze 11</p>
 </body>
 </html>
